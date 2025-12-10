@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:bibliotheca/core/ads/ad_banner_widget.dart';
+import 'package:bibliotheca/core/utils/book_cover_img.dart'; // YENİ İMPORT
 import 'package:bibliotheca/features/book_scanner/presentation/scanner_screen.dart';
 import 'package:bibliotheca/features/library/data/book.dart';
 import 'package:bibliotheca/features/library/data/library_repository.dart';
@@ -53,7 +54,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     setState(() {
       if (_selectedIds.contains(bookId)) {
         _selectedIds.remove(bookId);
-        // Son kitap da seçimi kaldırırsa moddan çık
         if (_selectedIds.isEmpty) _exitSelectionMode();
       } else {
         _selectedIds.add(bookId);
@@ -74,10 +74,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
-              // Silme işlemi
               await ref.read(libraryRepositoryProvider).deleteBooks(_selectedIds.toList());
-              if (mounted) Navigator.pop(ctx); // Dialogu kapat
-              _exitSelectionMode(); // Moddan çık
+              if (mounted) Navigator.pop(ctx);
+              _exitSelectionMode();
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Kitaplar silindi.")));
             },
             child: const Text("Sil", style: TextStyle(color: Colors.white)),
@@ -130,7 +129,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ],
       ),
 
-      drawer: _isSelectionMode ? null : _buildDrawer(context), // Seçim modundayken menüyü kapat
+      drawer: _isSelectionMode ? null : _buildDrawer(context),
 
       body: booksAsync.when(
         loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFBB86FC))),
@@ -190,7 +189,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     return GestureDetector(
       onLongPress: () {
-        // Uzun basınca seçim modunu başlat ve bu kitabı seç
         setState(() {
           _isSelectionMode = true;
           _selectedIds.add(book.id);
@@ -198,10 +196,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       },
       onTap: () {
         if (_isSelectionMode) {
-          // Seçim modundaysak seç/kaldır
           _toggleSelection(book.id);
         } else {
-          // Normal moddaysa detaya git
           Navigator.push(context, MaterialPageRoute(builder: (context) => BookDetailScreen(book: book)));
         }
       },
@@ -211,20 +207,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           Expanded(
             child: Stack(
               children: [
-                // 1. Asıl Kart Tasarımı
+                // 1. Asıl Kapak Widget'ı
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 5)],
                     border: book.isLent ? Border.all(color: Colors.redAccent.withOpacity(0.6), width: 2) : null,
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: book.coverUrl != null
-                        ? (book.coverUrl!.startsWith('http')
-                        ? CachedNetworkImage(imageUrl: book.coverUrl!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, placeholder: (context, url) => Container(color: Colors.grey[850]), errorWidget: (context, url, error) => const Center(child: Icon(Icons.book, color: Colors.white24)))
-                        : Image.file(File(book.coverUrl!), fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image, color: Colors.white24))))
-                        : Container(color: Colors.grey[800], child: const Center(child: Icon(Icons.book, color: Colors.white24))),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: double.infinity,
+                    child: BookCoverImg(
+                      url: book.coverUrl,
+                      borderRadius: 8,
+                    ),
                   ),
                 ),
 
