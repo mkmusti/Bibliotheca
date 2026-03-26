@@ -7,10 +7,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+/*
+ * Release signing için key.properties dosyası
+ * Konum: android/key.properties
+ */
 val signingProperties = Properties()
-val signingPropertiesFile = project.rootProject.file("key.properties")
+val signingPropertiesFile = rootProject.file("key.properties")
+
 if (signingPropertiesFile.exists()) {
-    FileInputStream(signingPropertiesFile).use { signingProperties.load(it) }
+    FileInputStream(signingPropertiesFile).use {
+        signingProperties.load(it)
+    }
 }
 
 android {
@@ -29,8 +36,13 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = signingPropertiesFile.exists()
-                .let { if (it) file(signingProperties.getProperty("storeFile")) else null }
+
+            val storeFilePath = signingProperties.getProperty("storeFile")
+
+            if (storeFilePath != null) {
+                storeFile = rootProject.file(storeFilePath)
+            }
+
             storePassword = signingProperties.getProperty("storePassword")
             keyAlias = signingProperties.getProperty("keyAlias")
             keyPassword = signingProperties.getProperty("keyPassword")
@@ -44,16 +56,25 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // DEBUG İÇİN TEST APP ID (Google Default)
-        manifestPlaceholders["ADMOB_APP_ID_PLACEHOLDER"] = "ca-app-pub-3940256099942544~3347511713"
+        // TEST / DEBUG ADMOB APP ID
+        manifestPlaceholders["ADMOB_APP_ID_PLACEHOLDER"] =
+            "ca-app-pub-3940256099942544~3347511713"
     }
 
     buildTypes {
         release {
-            // RELEASE İÇİN SİZİN GERÇEK APP ID'NİZ
-            manifestPlaceholders["ADMOB_APP_ID_PLACEHOLDER"] = "ca-app-pub-6890807918605748~8569616543"
+            // GERÇEK ADMOB APP ID
+            manifestPlaceholders["ADMOB_APP_ID_PLACEHOLDER"] =
+                "ca-app-pub-6890807918605748~8569616543"
 
             signingConfig = signingConfigs.getByName("release")
+
+            isMinifyEnabled = true
+
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

@@ -1,7 +1,9 @@
 import 'dart:io';
-import 'package:bibliotheca/core/utils/book_cover_img.dart'; // YENİ İMPORT
+import 'package:bibliotheca/core/utils/book_cover_img.dart';
 import 'package:bibliotheca/features/library/data/book.dart';
 import 'package:bibliotheca/features/library/data/library_repository.dart';
+import 'package:bibliotheca/features/library/presentation/add_book_manual_screen.dart'; // DÜZENLEME İÇİN
+import 'package:bibliotheca/features/library/presentation/add_quote_screen.dart'; // PASAJ EKLEME İÇİN
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +27,6 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
     super.initState();
     _book = widget.book;
     _tabController = TabController(length: 2, vsync: this);
-    // Isar'dan canlı güncellemeleri dinlemek için
     _watchBookUpdates();
   }
 
@@ -33,7 +34,6 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
     final repo = ref.read(libraryRepositoryProvider);
     final isar = await repo.db;
 
-    // İzleme (stream) sadece belirli bir ID için yapılır
     isar.books.watchObject(widget.book.id).listen((updatedBook) {
       if (updatedBook != null && mounted) {
         setState(() {
@@ -47,8 +47,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
     _book.isLent = !_book.isLent;
     if (_book.isLent) {
       _book.lentDate = DateTime.now();
-      _book.returnDate = null;
-      _book.borrowerName = "Geçici İsim"; // TODO: Gerçek ödünç alan ismi alınacak
+      _book.borrowerName = "Arkadaşım";
     } else {
       _book.lentDate = null;
       _book.borrowerName = null;
@@ -70,8 +69,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
             onPressed: () async {
               await ref.read(libraryRepositoryProvider).deleteBook(_book.id);
               if (mounted) {
-                Navigator.of(context).pop(); // Dialogu kapat
-                Navigator.of(context).pop(); // Detay ekranını kapat
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
               }
             },
             child: const Text("Sil", style: TextStyle(color: Colors.white)),
@@ -97,17 +96,46 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
             ],
             flexibleSpace: FlexibleSpaceBar(
               centerTitle: true,
-              title: Text(_book.title, style: const TextStyle(shadows: [Shadow(color: Colors.black, blurRadius: 3)]), maxLines: 1, overflow: TextOverflow.ellipsis),
+              // --- DÜZELTME BURADA YAPILDI ---
+              // 'bottom: 60' diyerek başlığı TabBar'ın (Sekmelerin) üzerine itiyoruz.
+              // Böylece yazılar birbirine girmiyor.
+              titlePadding: const EdgeInsets.only(bottom: 60, left: 20, right: 20),
+              title: Text(
+                _book.title,
+                style: const TextStyle(
+                    fontSize: 16, // Biraz daha kibar bir font boyutu
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    shadows: [
+                      Shadow(offset: Offset(0, 1), blurRadius: 3.0, color: Colors.black), // Okunabilirlik için gölge
+                      Shadow(offset: Offset(0, 1), blurRadius: 8.0, color: Colors.black45),
+                    ]
+                ),
+                maxLines: 2, // Uzun isimler taşmasın, alt satıra geçsin
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+              ),
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // --- YENİ AKILLI RESİM WIDGET'I ---
                   BookCoverImg(
                     url: _book.coverUrl,
-                    borderRadius: 0, // AppBar'da köşe yuvarlamaya gerek yok
+                    borderRadius: 0,
                   ),
-                  // Üzerine hafif karartma (Yazı okunsun diye)
-                  Container(color: Colors.black.withOpacity(0.4)),
+                  // Yazının altında daha iyi okunması için hafif karartma
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.3), // Hafif karartma
+                          Colors.black.withOpacity(0.8), // Alt kısım daha koyu
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -133,10 +161,14 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
           ),
         ],
       ),
-      // Düzenleme butonu
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          // TODO: Kitap düzenleme ekranına yönlendirme
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AddBookManualScreen(bookToEdit: _book),
+            ),
+          );
         },
         backgroundColor: const Color(0xFFBB86FC),
         icon: const Icon(Icons.edit, color: Colors.black),
@@ -145,25 +177,19 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
     );
   }
 
-  // --- TAB İÇERİKLERİ (Kısaltıldı) ---
-
   Widget _buildOverviewTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Yazar
           Text("Yazar: ${_book.author}", style: const TextStyle(color: Color(0xFFBB86FC), fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          // Derecelendirme (Rating)
           Row(children: List.generate(5, (index) => Icon(index < _book.rating ? Icons.star : Icons.star_border, color: Colors.amber))),
           const SizedBox(height: 20),
-          // Özet
           const Text("Özet", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Text(_book.description ?? "Özet bilgisi bulunamadı.", style: const TextStyle(color: Colors.white70, height: 1.5)),
-          // Diğer Bilgiler
           const SizedBox(height: 20),
           _buildInfoRow(Icons.bookmark_border, "Durum", _book.readingStatus == 2 ? "Bitti" : _book.readingStatus == 1 ? "Okunuyor" : "Okunacak"),
           _buildInfoRow(Icons.layers, "Sayfa Sayısı", _book.pageCount?.toString() ?? "-"),
@@ -182,7 +208,6 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // YAZAR BİYOGRAFİSİ
           const Text("Yazar Biyografisi", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Text(_book.authorBio ?? "Yazar biyografisi mevcut değil.", style: const TextStyle(color: Colors.white70, height: 1.5)),
@@ -203,12 +228,21 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> with Single
 
           const Divider(color: Colors.white12, height: 40),
 
-          // ALINTILAR
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text("Alıntılar", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              IconButton(onPressed: () { /* TODO: Alıntı Ekleme Ekranı */ }, icon: const Icon(Icons.add_box, color: Color(0xFFBB86FC))),
+              IconButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => AddQuoteScreen(book: _book),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_box, color: Color(0xFFBB86FC))
+              ),
             ],
           ),
           if (_book.quotes == null || _book.quotes!.isEmpty)

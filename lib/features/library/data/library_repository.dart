@@ -9,9 +9,8 @@ final libraryRepositoryProvider = Provider((ref) => LibraryRepository());
 class LibraryRepository {
   late Future<Isar> db;
 
-  // NOT: Bu limit, reklam testine izin vermek için çok yüksek ayarlanmıştır.
-  // Monetizasyon artık Reklam + Pro Status ile yapılacaktır.
-  static const _hardLimitForFreeUsers = 100;
+  // Ücretsiz kullanıcılar için kitap limiti
+  static const int _hardLimitForFreeUsers = 20;
 
   LibraryRepository() {
     db = _initDb();
@@ -29,37 +28,41 @@ class LibraryRepository {
     );
   }
 
-  // --- KİTAP EKLEME ---
-  Future<void> addBook(Book book) async {
-    final isar = await db;
-
-    await isar.writeTxn(() async {
-      book.id = Isar.autoIncrement;
-      await isar.books.put(book);
-    });
-  }
-
-  // --- KİTAP SAYISINI GETİRİR ---
+  // --- KİTAP SAYISINI GETİR ---
   Future<int> getBookCount() async {
     final isar = await db;
     return await isar.books.count();
   }
 
-  // --- HORTUM LİMİT KONTROLÜ (Çok yüksek bir limit için) ---
-  Future<bool> canAddBook() async {
+  // --- KİTAP EKLEME LİMİTİ KONTROLÜ (GERİ EKLENDİ) ---
+  Future<bool> canAddBook(bool isProUser) async {
+    // Eğer kullanıcı Pro ise sınır yok
+    if (isProUser) return true;
+
+    // Değilse, mevcut kitap sayısına bak
     final count = await getBookCount();
     return count < _hardLimitForFreeUsers;
   }
 
-  // --- TEMEL CRUD VE WATCH İŞLEMLERİ ---
-
-  Future<void> updateBook(Book book) async {
+  // --- KİTAP EKLEME (YENİ) ---
+  Future<void> addBook(Book book) async {
     final isar = await db;
     await isar.writeTxn(() async {
+      book.id = Isar.autoIncrement; // Yeni ID oluştur
       await isar.books.put(book);
     });
   }
 
+  // --- KİTAP GÜNCELLEME (MEVCUT) ---
+  Future<void> updateBook(Book book) async {
+    final isar = await db;
+    await isar.writeTxn(() async {
+      // ID değiştirmeden sadece veriyi güncelle
+      await isar.books.put(book);
+    });
+  }
+
+  // --- TEK KİTAP SİLME ---
   Future<void> deleteBook(int id) async {
     final isar = await db;
     await isar.writeTxn(() async {
@@ -67,6 +70,15 @@ class LibraryRepository {
     });
   }
 
+  // --- ÇOKLU KİTAP SİLME ---
+  Future<void> deleteBooks(List<int> ids) async {
+    final isar = await db;
+    await isar.writeTxn(() async {
+      await isar.books.deleteAll(ids);
+    });
+  }
+
+  // --- KİTAPLARI LİSTELEME / ARAMA ---
   Stream<List<Book>> watchBooks(String query) async* {
     final isar = await db;
     if (query.isEmpty) {
@@ -82,6 +94,7 @@ class LibraryRepository {
     }
   }
 
+  // --- ÖDÜNÇ VERİLENLERİ LİSTELEME ---
   Stream<List<Book>> watchLentBooks() async* {
     final isar = await db;
     yield* isar.books
@@ -91,7 +104,7 @@ class LibraryRepository {
         .watch(fireImmediately: true);
   }
 
-  // --- YEDEKLEME (EXPORT) ---
+  // --- YEDEKLEME (JSON DIŞA AKTAR) ---
   Future<String> exportBooksToJson() async {
     final isar = await db;
     final allBooks = await isar.books.where().findAll();
@@ -99,7 +112,7 @@ class LibraryRepository {
     return jsonEncode(jsonList);
   }
 
-  // --- GERİ YÜKLEME (IMPORT) ---
+  // --- GERİ YÜKLEME (JSON İÇE AKTAR) ---
   Future<int> importBooksFromJson(String jsonString) async {
     final isar = await db;
     final List<dynamic> jsonList = jsonDecode(jsonString);
@@ -109,22 +122,14 @@ class LibraryRepository {
       for (var jsonItem in jsonList) {
         try {
           final book = Book.fromJson(jsonItem);
-          book.id = Isar.autoIncrement;
+          book.id = Isar.autoIncrement; // Çakışma olmasın diye yeni ID veriyoruz
           await isar.books.put(book);
           successCount++;
         } catch (e) {
-          print("Import hatası: $e");
+          // Hatalı veri varsa atla
         }
       }
     });
     return successCount;
-  }
-
-  // --- TOPLU SİLME ---
-  Future<void> deleteBooks(List<int> ids) async {
-    final isar = await db;
-    await isar.writeTxn(() async {
-      await isar.books.deleteAll(ids);
-    });
   }
 }

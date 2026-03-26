@@ -1,3 +1,4 @@
+import 'dart:io'; // Platform kontrolü için
 import 'package:bibliotheca/core/constants/ad_constants.dart';
 import 'package:bibliotheca/core/pro_status/pro_status_provider.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,10 @@ class _AdBannerWidgetState extends ConsumerState<AdBannerWidget> {
   @override
   void initState() {
     super.initState();
-    _loadBannerAd();
+    // Windows'ta çalışıyorsak hiç yüklemeye çalışma
+    if (Platform.isAndroid || Platform.isIOS) {
+      _loadBannerAd();
+    }
   }
 
   void _loadBannerAd() {
@@ -52,19 +56,22 @@ class _AdBannerWidgetState extends ConsumerState<AdBannerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final isPro = ref.watch(proStatusProvider);
+    // Windows ise veya Pro ise boş döndür
+    if (!(Platform.isAndroid || Platform.isIOS)) return const SizedBox.shrink();
 
-    // Pro kullanıcıysa veya reklam yüklenmediyse boş döndür
-    if (isPro || !_isAdLoaded) {
-      return const SizedBox.shrink();
+    final isPro = ref.watch(proStatusProvider);
+    if (isPro) return const SizedBox.shrink();
+
+    if (_isAdLoaded && _bannerAd != null) {
+      return Container(
+        alignment: Alignment.center,
+        width: _bannerAd!.size.width.toDouble(),
+        height: _bannerAd!.size.height.toDouble(),
+        child: AdWidget(ad: _bannerAd!),
+      );
     }
 
-    // Reklamı görüntüle
-    return Container(
-      alignment: Alignment.center,
-      width: _bannerAd!.size.width.toDouble(),
-      height: _bannerAd!.size.height.toDouble(),
-      child: AdWidget(ad: _bannerAd!),
-    );
+    // Reklam yüklenene kadar boş yer kapla (veya loading göster)
+    return const SizedBox.shrink();
   }
 }

@@ -1,8 +1,7 @@
 name: bibliotheca
-description: "A new Flutter project."
+description: "Dijital Kütüphane Projesi."
 publish_to: 'none'
-version: 1.0.0+1
-
+version: 1.0.0+2  #2 yollandı, 3 yollanacak
 environment:
   sdk: '>=3.0.0 <4.0.0'
 
